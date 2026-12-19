@@ -731,10 +731,28 @@
           syncedToServer = false;
         }
 
+        const existingCached = readPatientDetailCache(patientId);
         writePatientDetailCache(patientId, {
+          ...(existingCached && typeof existingCached === 'object' ? existingCached : {}),
           ...nextRecord,
           updatedAt: new Date().toISOString()
         });
+
+        try {
+          const draftRaw = sessionStorage.getItem('newPatientDraft');
+          if (draftRaw) {
+            const parsedDraft = JSON.parse(draftRaw);
+            if (String(parsedDraft?.patientId || '').trim().toUpperCase() === patientId) {
+              sessionStorage.setItem('newPatientDraft', JSON.stringify({
+                ...parsedDraft,
+                ...nextRecord,
+                updatedAt: new Date().toISOString()
+              }));
+            }
+          }
+        } catch (draftError) {
+          console.warn(`Unable to sync newPatientDraft after save: ${draftError.message}`);
+        }
 
         if (syncedToServer) {
           setStatus('Patient details saved.', 'ready');

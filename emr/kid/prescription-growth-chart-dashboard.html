@@ -4431,6 +4431,11 @@
             continue;
           }
 
+          const existingValue = mergedPatientRecord[key];
+          if (directPatientRecord && existingValue !== undefined && existingValue !== null && existingValue !== '') {
+            continue;
+          }
+
           mergedPatientRecord[key] = value;
         }
       }

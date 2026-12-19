@@ -719,8 +719,8 @@
     }
 
     .instructions-block strong {
-      display: inline;
-      margin: 0 4px 0 0;
+      display: block;
+      margin: 0 0 2px;
       font-size: calc(var(--rx-fs) * 0.786);
     }
 
@@ -730,8 +730,13 @@
     }
 
     .instructions-block ul {
-      margin: 4px 0 0 22px;
+      margin: 2px 0 0 18px;
       padding: 0;
+      list-style: disc;
+    }
+
+    .instructions-block li {
+      margin: 1px 0;
     }
 
     .mini-chart-grid {
@@ -778,8 +783,8 @@
          being pushed to the bottom of the page with margin-top:auto. Any
          leftover height on a short prescription is now blank paper below the
          signature instead of a long gap in the middle of the sheet. */
-      margin-top: 26px;
-      padding-top: 10px;
+      margin-top: 0;
+      padding-top: 0;
       font-size: calc(var(--rx-fs-chrome) * 0.714);
       line-height: 1.15;
     }
@@ -879,7 +884,7 @@
       }
     }
 
-    @media (max-width: 640px) {
+    @media screen and (max-width: 640px) {
       .topbar {
         width: min(100% - 20px, 100%);
         padding: 12px 0;
@@ -1097,6 +1102,15 @@
         min-width: 0;
       }
 
+      .mini-chart-grid {
+        display: grid !important;
+        grid-template-columns: repeat(4, minmax(0, 1fr)) !important;
+        gap: 4px !important;
+        width: 100% !important;
+        break-inside: avoid;
+        page-break-inside: avoid;
+      }
+
       /* Keep rows, the patient band and the footer whole across page breaks -
          this is the part the old rasterised export could never do. */
       .patient-band,
@@ -1113,7 +1127,8 @@
       }
 
       .rx-footer {
-        margin-top: 12mm;
+        margin-top: 0;
+        padding-top: 0;
       }
 
       .billing-modal,
@@ -3122,7 +3137,7 @@
       const medicineRows = getMedicineRows(draft, normalizePrescriptionLayout(branding).prescriptionFrequencyFormat);
       const patientId = getValidatedPrescriptionPatientId(draft, chartRecord) || '-';
       const now = new Date().toISOString();
-      const instructions = sections.Instruction || [];
+      const instructionLines = formatInstructionLines(sections.Instruction || []);
       const notesText = typeof draft?.notes === 'string' && draft.notes.trim()
         ? draft.notes.trim()
         : (Array.isArray(sections.Notes) ? sections.Notes.join(', ') : '');
@@ -3169,10 +3184,12 @@
 
         ${renderMedicineTable(medicineRows)}
 
-        ${instructions.length
+        ${instructionLines.length
           ? `<section class="instructions-block">
-          <strong>Instruction:</strong>
-          <p>${escapeHtml(formatInstructionText(instructions))}</p>
+          <strong>Instructions:</strong>
+          <ul>
+            ${instructionLines.map((line) => `<li>${escapeHtml(line)}</li>`).join('')}
+          </ul>
         </section>`
           : ''}
 
@@ -3184,9 +3201,9 @@
             <strong>${escapeHtml(branding.doctorName)}</strong><br>
             ${formatMultiline(branding.doctorDetails)}
           </div>
-          <div class="footer-address">
-            ${formatMultiline(branding.footerText)}
-          </div>
+          ${branding.footerText && branding.footerText.trim()
+            ? `<div class="footer-address">${formatMultiline(branding.footerText)}</div>`
+            : ''}
         </footer>
       `;
     }
@@ -3699,9 +3716,31 @@
       }
 
       // ---- instructions ------------------------------------------------------
-      const instructions = sections.Instruction || [];
-      if (instructions.length) {
-        drawLabelledRow('Instruction', formatInstructionText(instructions));
+      const instructionLines = formatInstructionLines(sections.Instruction || []);
+      if (instructionLines.length) {
+        ensureSpace(lh(SIZE.row) * 2);
+        setFont(SIZE.row, 'bold');
+        pdf.text('Instructions:', left, baseline(SIZE.row));
+        y += lh(SIZE.row);
+
+        const bulletCenterX = left + 3.2;
+        const textIndent = 6.5;
+        const itemWidth = Math.max(20, contentWidth - textIndent);
+
+        instructionLines.forEach((item) => {
+          setFont(SIZE.row, 'normal');
+          const wrapped = pdf.splitTextToSize(item, itemWidth);
+          wrapped.forEach((line, index) => {
+            ensureSpace(lh(SIZE.row));
+            setFont(SIZE.row, 'normal');
+            if (index === 0) {
+              pdf.setFillColor(0, 0, 0);
+              pdf.circle(bulletCenterX, y + SIZE.row * PT_TO_MM * 0.65, 0.5, 'F');
+            }
+            pdf.text(line, left + textIndent, baseline(SIZE.row));
+            y += lh(SIZE.row);
+          });
+        });
         y += 2;
       }
 
@@ -3731,11 +3770,10 @@
             console.warn('Unable to place growth chart in PDF: ' + error.message);
           }
         });
-        y += blockHeight + 3;
+        y += blockHeight;
       }
 
       // ---- footer -------------------------------------------------------------
-      y += 6;
       const signatureWidth = 34;
       const signatureHeight = 12;
       if (branding.signatureDataUrl) {
@@ -4715,7 +4753,7 @@
     });
   </script>
   <style>
-    @media (max-width: 640px) {
+    @media screen and (max-width: 640px) {
       .mini-chart-grid {
         grid-template-columns: 1fr;
       }

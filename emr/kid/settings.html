@@ -1826,7 +1826,7 @@
         clinicAddress: clinicAddressInput?.value.trim() || DEFAULT_BRANDING.clinicAddress,
         doctorName: doctorNameInput?.value.trim() || DEFAULT_BRANDING.doctorName,
         doctorDetails: doctorDetailsInput?.value.trim() || DEFAULT_BRANDING.doctorDetails,
-        footerText: footerTextInput?.value.trim() || DEFAULT_BRANDING.footerText,
+        footerText: footerTextInput ? footerTextInput.value.trim() : DEFAULT_BRANDING.footerText,
         growthChartStandard: getSavedGrowthChartStandard(),
         ...collectPrescriptionLayoutForm(),
         signatureDataUrl: current.signatureDataUrl || ''

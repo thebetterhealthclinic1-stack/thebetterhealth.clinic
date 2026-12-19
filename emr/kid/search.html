@@ -110,23 +110,23 @@
     .topbar {
       width: min(1180px, calc(100% - 28px));
       margin: 0 auto;
-      min-height: 72px;
+      min-height: 56px;
       display: flex;
       align-items: center;
-      gap: 18px;
+      gap: 14px;
     }
 
     .brand {
       display: flex;
       align-items: center;
-      gap: 14px;
+      gap: 12px;
       min-width: 0;
     }
 
     .brand-mark {
-      width: 44px;
-      height: 44px;
-      border-radius: 14px;
+      width: 36px;
+      height: 36px;
+      border-radius: 12px;
       display: grid;
       place-items: center;
       font-size: 20px;
@@ -295,7 +295,7 @@
     }
 
     .search-shell {
-      min-height: calc(100vh - 72px);
+      min-height: calc(100vh - 56px);
       background: #f4f7f5;
       border: 0;
       border-radius: 0;
@@ -338,23 +338,25 @@
 
     .search-row {
       display: grid;
-      grid-template-columns: minmax(0, 1fr) 140px 160px;
-      gap: 10px;
-      padding: 8px;
+      grid-template-columns: minmax(0, 440px) 124px 136px;
+      gap: 8px;
+      padding: 6px 10px;
       margin: 0;
       background: #ffffff;
       border-bottom: 1px solid #dfe6e1;
+      align-items: center;
     }
 
     .search-row input {
       width: 100%;
-      min-height: 40px;
-      padding: 0 12px;
+      min-height: 34px;
+      padding: 0 10px;
       border-radius: 4px;
       border: 1px solid var(--line);
       background: rgba(255, 255, 255, 0.94);
       color: var(--ink);
       font: inherit;
+      font-size: 13.5px;
       outline: none;
       transition: border-color 0.18s ease, box-shadow 0.18s ease, background 0.18s ease;
     }
@@ -363,6 +365,12 @@
       border-color: rgba(22, 101, 52, 0.5);
       box-shadow: 0 0 0 4px rgba(34, 197, 94, 0.12);
       background: #fff;
+    }
+
+    .search-row .btn-primary,
+    .search-row .btn-secondary {
+      min-height: 34px;
+      font-size: 13px;
     }
 
     button {
@@ -411,14 +419,14 @@
     .status-note {
       display: none;
       margin: 0;
-      padding: 12px 14px;
+      padding: 4px 12px;
       border-radius: 0;
       border: 0;
       border-bottom: 1px solid var(--line);
       background: #f8fbf9;
       color: var(--muted);
-      font-size: 13px;
-      line-height: 1.55;
+      font-size: 12px;
+      line-height: 1.3;
     }
 
     .status-note.visible {
@@ -434,7 +442,7 @@
     .skeleton-shell {
       display: grid;
       grid-template-columns: 340px minmax(0, 1fr);
-      min-height: calc(100vh - 121px);
+      min-height: calc(100vh - 102px);
       background: #fff;
       overflow: hidden;
     }
@@ -533,7 +541,7 @@
       grid-template-columns: 340px minmax(0, 1fr);
       gap: 0;
       align-items: stretch;
-      min-height: calc(100vh - 121px);
+      min-height: calc(100vh - 102px);
     }
 
     .worklist-sidebar,
@@ -549,9 +557,9 @@
       display: grid;
       grid-template-rows: auto auto 1fr;
       gap: 0;
-      max-height: calc(100vh - 121px);
+      max-height: calc(100vh - 102px);
       position: sticky;
-      top: 72px;
+      top: 56px;
       overflow: hidden;
       border-right: 1px solid #dfe6e1;
     }
@@ -756,6 +764,13 @@
       border-radius: 999px;
       background: #b9c7bd;
       display: inline-block;
+    }
+
+    .worklist-item-time {
+      color: var(--ink-soft, #5f7165);
+      font-weight: 600;
+      font-variant-numeric: tabular-nums;
+      white-space: nowrap;
     }
 
     .worklist-item-phone {
@@ -4887,6 +4902,45 @@
       `;
     }
 
+    function formatWorklistTimestamp(value) {
+      if (!value) {
+        return '';
+      }
+      const parsed = new Date(value);
+      if (Number.isNaN(parsed.getTime())) {
+        return '';
+      }
+      return parsed.toLocaleTimeString('en-IN', {
+        hour: 'numeric',
+        minute: '2-digit',
+        hour12: true
+      }).toLowerCase();
+    }
+
+    function getWorklistTimestamp(patient, dateValue) {
+      const patientId = String(patient?.patientId || patient?.id || '').trim();
+      const visitEntry = getPatientVisitEntriesForDate(patient, dateValue)[0] || null;
+      const rxEntry = patientId ? (getPrescriptionEntriesForDate(patientId, dateValue, patient)[0] || null) : null;
+      const candidates = [
+        visitEntry?.createdAtIso || '',
+        rxEntry?.createdAtIso || ''
+      ]
+        .map((iso) => ({ iso, ms: Date.parse(iso) || 0 }))
+        .filter((item) => item.ms > 0)
+        .sort((a, b) => b.ms - a.ms);
+
+      if (candidates.length) {
+        return formatWorklistTimestamp(candidates[0].iso);
+      }
+
+      const appointmentAt = String(patient?.appointmentAt || '').trim();
+      if (appointmentAt && (appointmentAt.includes('T') || appointmentAt.includes(':'))) {
+        return formatWorklistTimestamp(appointmentAt);
+      }
+
+      return '';
+    }
+
     function renderWorklistItemHtml(patient, dateValue) {
       const childName = getPatientDisplayName(patient);
       const patientId = formatVisiblePatientId(patient.patientId || patient.id);
@@ -4896,13 +4950,18 @@
       const phone = formatPhoneDisplay(patient.phone);
       const isActive = selectedPatientId === patientId;
       const parentNameValue = getSavedParentName(patient);
+      const timestamp = getWorklistTimestamp(patient, dateValue);
       const subtitleParts = patientId ? [patientId] : [];
       if (parentNameValue) subtitleParts.push(parentNameValue);
       const phoneHtml = phone && phone !== 'Phone not saved'
         ? `<div class="worklist-item-phone">${phone}</div>`
         : '';
-      const idLineHtml = subtitleParts.length
-        ? `<div class="worklist-item-sub">${subtitleParts.map((part) => `<span>${part}</span>`).join('')}</div>`
+      const idLineParts = subtitleParts.map((part) => `<span>${part}</span>`);
+      if (timestamp) {
+        idLineParts.push(`<span class="worklist-item-time">${escapeHtml(timestamp)}</span>`);
+      }
+      const idLineHtml = idLineParts.length
+        ? `<div class="worklist-item-sub">${idLineParts.join('')}</div>`
         : '';
 
       return `

@@ -789,6 +789,13 @@
       display: inline-block;
     }
 
+    .worklist-item-time {
+      color: var(--ink-soft, #5f7165);
+      font-weight: 600;
+      font-variant-numeric: tabular-nums;
+      white-space: nowrap;
+    }
+
     .worklist-item-phone {
       color: var(--ink);
       font-size: 14px;
@@ -5383,6 +5390,42 @@
       `;
     }
 
+    function formatWorklistTimestamp(value) {
+      if (!value) {
+        return '';
+      }
+      const parsed = new Date(value);
+      if (Number.isNaN(parsed.getTime())) {
+        return '';
+      }
+      return parsed.toLocaleTimeString('en-IN', {
+        hour: 'numeric',
+        minute: '2-digit',
+        hour12: true
+      }).toLowerCase();
+    }
+
+    function getWorklistTimestamp(patient, visits = [], prescriptions = []) {
+      const candidates = [
+        visits[0]?.createdAtIso || '',
+        prescriptions[0]?.createdAtIso || ''
+      ]
+        .map((iso) => ({ iso, ms: Date.parse(iso) || 0 }))
+        .filter((item) => item.ms > 0)
+        .sort((a, b) => b.ms - a.ms);
+
+      if (candidates.length) {
+        return formatWorklistTimestamp(candidates[0].iso);
+      }
+
+      const appointmentAt = String(patient?.appointmentAt || '').trim();
+      if (appointmentAt && (appointmentAt.includes('T') || appointmentAt.includes(':'))) {
+        return formatWorklistTimestamp(appointmentAt);
+      }
+
+      return '';
+    }
+
     function renderWorklistItemHtml(patient, dateValue) {
       const childName = getPatientDisplayName(patient);
       const patientId = formatMissing(patient.patientId || patient.id, 'ID not saved');
@@ -5397,13 +5440,18 @@
       const isCancelled = patientIsCancelledOnDate(patient, dateValue);
       const isActive = selectedPatientId === patientId;
       const parentNameValue = getSavedParentName(patient);
+      const timestamp = getWorklistTimestamp(patient, visits, prescriptions);
       const subtitleParts = [patientId];
       if (parentNameValue) subtitleParts.push(parentNameValue);
       const phoneHtml = phone && phone !== 'Phone not saved'
         ? `<div class="worklist-item-phone">${phone}</div>`
         : '';
-      const idLineHtml = subtitleParts.length
-        ? `<div class="worklist-item-sub">${subtitleParts.map((part) => `<span>${part}</span>`).join('')}</div>`
+      const idLineParts = subtitleParts.map((part) => `<span>${part}</span>`);
+      if (timestamp) {
+        idLineParts.push(`<span class="worklist-item-time">${escapeHtml(timestamp)}</span>`);
+      }
+      const idLineHtml = idLineParts.length
+        ? `<div class="worklist-item-sub">${idLineParts.join('')}</div>`
         : '';
 
       let actionButtonHtml = '';
