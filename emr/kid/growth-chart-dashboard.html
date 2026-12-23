@@ -2108,7 +2108,7 @@
             return null;
           }
 
-          const formattedValue = metricKey === 'bmi' ? value.toFixed(1) : value.toFixed(1);
+          const formattedValue = metricKey === 'bmi' ? value.toFixed(1) : value.toFixed(2);
           const unit = metricKey === 'height' || metricKey === 'head' ? 'cm' : metricKey === 'bmi' ? '' : 'kg';
           return {
             color: region.color,

@@ -169,7 +169,7 @@
 
     .age-row {
       display: grid;
-      grid-template-columns: repeat(2, minmax(0, 1fr));
+      grid-template-columns: repeat(3, minmax(0, 1fr));
       gap: 10px;
     }
 
@@ -352,6 +352,7 @@
             <div class="age-row">
               <input id="age-years" name="ageYears" type="number" min="0" step="1" inputmode="numeric" placeholder="yrs">
               <input id="age-months" name="ageMonths" type="number" min="0" max="11" step="1" inputmode="numeric" placeholder="mnths">
+              <input id="age-days" name="ageDays" type="number" min="0" max="30" step="1" inputmode="numeric" placeholder="days">
             </div>
           </div>
 
@@ -408,6 +409,7 @@
     const backLink = document.getElementById('back-link');
     const ageYearsInput = document.getElementById('age-years');
     const ageMonthsInput = document.getElementById('age-months');
+    const ageDaysInput = document.getElementById('age-days');
 
     function setStatus(message, tone = '') {
       saveStatus.textContent = message;
@@ -499,13 +501,14 @@
     function parseStoredAgeRecord(record = {}) {
       const years = parseAgePart(record.ageYears ?? record.ageValue ?? record.age);
       const months = parseAgePart(record.ageMonths);
-      if (!Number.isFinite(years) && !Number.isFinite(months)) {
+      const days = parseAgePart(record.ageDays);
+      if (!Number.isFinite(years) && !Number.isFinite(months) && !Number.isFinite(days)) {
         return null;
       }
 
       return {
         years: Number.isFinite(years) ? years : 0,
-        months: Number.isFinite(months) ? months : 0
+        months: (Number.isFinite(months) ? months : 0) + ((Number.isFinite(days) ? days : 0) / 30.4375)
       };
     }
 
@@ -514,14 +517,13 @@
         return '';
       }
 
-      if (months < (30.4375 / 30.4375)) {
-        const days = Math.max(0, Math.round(months * 30.4375));
-        return `${days} day${days === 1 ? '' : 's'}`;
-      }
-
       if (months < 12) {
-        const roundedMonths = Math.min(11, Math.max(1, Math.round(months)));
-        return `${roundedMonths} mnths`;
+        const wholeMonths = Math.floor(months);
+        const days = Math.max(0, Math.round((months - wholeMonths) * 30.4375));
+        const parts = [];
+        if (wholeMonths) parts.push(`${wholeMonths} month${wholeMonths === 1 ? '' : 's'}`);
+        if (days || !wholeMonths) parts.push(`${days} day${days === 1 ? '' : 's'}`);
+        return parts.join(' ');
       }
 
       const years = Math.round((months / 12) * 10) / 10;
@@ -540,6 +542,8 @@
           source: 'dob',
           ageMonths: dobMonths,
           ageYears: dobMonths / 12,
+          ageYearsInput: Math.floor(dobMonths / 12),
+          ageMonthsInput: Math.floor(dobMonths % 12),
           ageValue: displayAgeValue,
           ageUnit: displayAgeUnit,
           ageRecordedAt: '',
@@ -569,7 +573,7 @@
       const baseMonths = (parsedAge.years * 12) + parsedAge.months;
       const totalMonths = Math.max(0, baseMonths + elapsedMonths);
       const displayYears = Math.floor(totalMonths / 12);
-      const displayMonths = Math.min(11, Math.max(0, Math.round(totalMonths - (displayYears * 12))));
+      const displayMonths = Math.min(11, Math.max(0, Math.floor(totalMonths - (displayYears * 12))));
 
       return {
         source: 'age',
@@ -588,7 +592,12 @@
         ageYearsInput.value = Number.isFinite(ageSnapshot.ageYearsInput) ? String(ageSnapshot.ageYearsInput) : '';
       }
       if (ageMonthsInput) {
-        ageMonthsInput.value = Number.isFinite(ageSnapshot.ageMonthsInput) ? String(ageSnapshot.ageMonthsInput) : '';
+        ageMonthsInput.value = Number.isFinite(ageSnapshot.ageMonthsInput) && ageSnapshot.ageMonthsInput > 0 ? String(ageSnapshot.ageMonthsInput) : '';
+      }
+      if (ageDaysInput) {
+        const monthRemainder = Number.isFinite(ageSnapshot.ageMonths) ? ageSnapshot.ageMonths % 1 : NaN;
+        ageDaysInput.value = Number.isFinite(monthRemainder) && ageSnapshot.ageMonths < 12
+          ? String(Math.round(monthRemainder * 30.4375)) : '';
       }
       if (!record.dob && ageSnapshot.label) {
         form.elements.dob.value = getDobFromAgeSnapshot(ageSnapshot, new Date());
@@ -599,6 +608,7 @@
       if (!form.elements.dob.value) {
         ageYearsInput.value = '';
         ageMonthsInput.value = '';
+        ageDaysInput.value = '';
         return;
       }
 
@@ -608,11 +618,12 @@
     function syncDobFromAgeForm() {
       const ageYears = parseAgePart(ageYearsInput?.value);
       const ageMonths = parseAgePart(ageMonthsInput?.value);
-      if (!Number.isFinite(ageYears) && !Number.isFinite(ageMonths)) {
+      const ageDays = parseAgePart(ageDaysInput?.value);
+      if (!Number.isFinite(ageYears) && !Number.isFinite(ageMonths) && !Number.isFinite(ageDays)) {
         return;
       }
       const ageSnapshot = {
-        ageMonths: ((Number.isFinite(ageYears) ? ageYears : 0) * 12) + (Number.isFinite(ageMonths) ? ageMonths : 0)
+        ageMonths: ((Number.isFinite(ageYears) ? ageYears : 0) * 12) + (Number.isFinite(ageMonths) ? ageMonths : 0) + ((Number.isFinite(ageDays) ? ageDays : 0) / 30.4375)
       };
       const nextDob = getDobFromAgeSnapshot(ageSnapshot, new Date());
       if (nextDob) {
@@ -700,16 +711,17 @@
 
       const enteredAgeYears = parseAgePart(ageYearsInput.value);
       const enteredAgeMonths = parseAgePart(ageMonthsInput.value);
+      const enteredAgeDays = parseAgePart(ageDaysInput.value);
       const ageSnapshot = form.elements.dob.value
         ? getAgeSnapshotAtDate({ dob: form.elements.dob.value }, new Date())
         : {
           ageYearsInput: Number.isFinite(enteredAgeYears) ? enteredAgeYears : 0,
           ageMonthsInput: Number.isFinite(enteredAgeMonths) ? enteredAgeMonths : 0,
-          ageMonths: ((Number.isFinite(enteredAgeYears) ? enteredAgeYears : 0) * 12) + (Number.isFinite(enteredAgeMonths) ? enteredAgeMonths : 0),
-          label: formatAgeSummaryLabelFromMonths(((Number.isFinite(enteredAgeYears) ? enteredAgeYears : 0) * 12) + (Number.isFinite(enteredAgeMonths) ? enteredAgeMonths : 0))
+          ageMonths: ((Number.isFinite(enteredAgeYears) ? enteredAgeYears : 0) * 12) + (Number.isFinite(enteredAgeMonths) ? enteredAgeMonths : 0) + ((Number.isFinite(enteredAgeDays) ? enteredAgeDays : 0) / 30.4375),
+          label: formatAgeSummaryLabelFromMonths(((Number.isFinite(enteredAgeYears) ? enteredAgeYears : 0) * 12) + (Number.isFinite(enteredAgeMonths) ? enteredAgeMonths : 0) + ((Number.isFinite(enteredAgeDays) ? enteredAgeDays : 0) / 30.4375))
         };
 
-      if (!form.elements.dob.value && !Number.isFinite(enteredAgeYears) && !Number.isFinite(enteredAgeMonths)) {
+      if (!form.elements.dob.value && !Number.isFinite(enteredAgeYears) && !Number.isFinite(enteredAgeMonths) && !Number.isFinite(enteredAgeDays)) {
         ageYearsInput.focus();
         setStatus('Enter age when date of birth is blank.', 'error');
         return;
@@ -717,6 +729,8 @@
 
       nextRecord.ageYears = Number.isFinite(ageSnapshot.ageYearsInput) ? ageSnapshot.ageYearsInput : '';
       nextRecord.ageMonths = Number.isFinite(ageSnapshot.ageMonthsInput) ? ageSnapshot.ageMonthsInput : '';
+      nextRecord.ageDays = Number.isFinite(ageSnapshot.ageMonths) && ageSnapshot.ageMonths < 12
+        ? Math.round((ageSnapshot.ageMonths % 1) * 30.4375) : 0;
       nextRecord.ageRecordedAt = new Date().toISOString();
       nextRecord.age = ageSnapshot.label || '';
 
@@ -780,6 +794,8 @@
     ageYearsInput.addEventListener('change', syncDobFromAgeForm);
     ageMonthsInput.addEventListener('input', syncDobFromAgeForm);
     ageMonthsInput.addEventListener('change', syncDobFromAgeForm);
+    ageDaysInput.addEventListener('input', syncDobFromAgeForm);
+    ageDaysInput.addEventListener('change', syncDobFromAgeForm);
 
     loadPatient();
   </script>

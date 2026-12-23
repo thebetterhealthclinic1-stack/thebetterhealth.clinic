@@ -2361,7 +2361,7 @@
                           </div>
                         </th>
                         <td>
-                          <input id="weight" name="weight" type="number" min="0" step="0.1" placeholder="e.g. 12.4">
+                          <input id="weight" name="weight" type="number" min="0" step="0.01" inputmode="decimal" placeholder="e.g. 10.35">
                         </td>
                       </tr>
                       <tr data-metric-history-row="height">
@@ -2383,7 +2383,7 @@
                           </div>
                         </th>
                         <td>
-                          <input id="height" name="height" type="number" min="0" step="0.1" placeholder="e.g. 88.0">
+                          <input id="height" name="height" type="number" min="0" step="0.01" inputmode="decimal" placeholder="e.g. 88.00">
                         </td>
                       </tr>
                       <tr data-metric-history-row="head">
@@ -2405,7 +2405,7 @@
                           </div>
                         </th>
                         <td>
-                          <input id="head" name="head" type="number" min="0" step="0.1" placeholder="e.g. 48.5">
+                          <input id="head" name="head" type="number" min="0" step="0.01" inputmode="decimal" placeholder="e.g. 48.50">
                         </td>
                       </tr>
                         </tbody>
@@ -3606,6 +3606,14 @@
       }, { merge: true });
 
       setPatientGrowthHistory([...nextEntries, ...hiddenGrowthHistory]);
+      lastRenderedChartSignature = '';
+      if (generateBtn.textContent.trim() === 'Continue') {
+        generateBtn.textContent = 'Generate Chart';
+        downloadBtn.hidden = true;
+      }
+      if (chartRevealed && canAutoPreviewChart()) {
+        await maybeAutoPreviewChart();
+      }
       if (recordModalSelectedDate) {
         renderRecordModalContent();
         updateRecordGridNavState();
@@ -5115,7 +5123,9 @@
       });
 
       const dedupedByDay = new Map();
-      combinedEntries.forEach((entry) => {
+      combinedEntries
+        .filter((entry) => Number.isFinite(getMeasurementMetricValue(entry, metricKey)))
+        .forEach((entry) => {
         const timestamp = getHistoryTimestamp(entry) || Date.now();
         const dayKey = new Date(timestamp).toISOString().slice(0, 10);
         if (!dedupedByDay.has(dayKey)) {
@@ -5124,7 +5134,6 @@
       });
 
       const entries = [...dedupedByDay.values()]
-        .filter((entry) => getMeasurementMetricValue(entry, metricKey))
         .sort((left, right) => getHistoryTimestamp(right) - getHistoryTimestamp(left));
 
       return entries.reverse();
@@ -5747,6 +5756,10 @@
       input.addEventListener('change', () => {
         updatePreview();
         saveVitalsDraft();
+        if (generateBtn.textContent.trim() === 'Continue') {
+          generateBtn.textContent = 'Generate Chart';
+          downloadBtn.hidden = true;
+        }
         maybeAutoPreviewChart();
       });
       input.addEventListener('blur', () => {
