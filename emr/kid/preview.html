@@ -3785,8 +3785,7 @@
         }
         y += signatureHeight + 1;
       } else {
-        ensureSpace(lh(SIZE.footer) * 3 + 6);
-        y += 6;
+        ensureSpace(lh(SIZE.footer) * 3);
         pdf.setDrawColor(17);
         pdf.setLineWidth(0.3);
         pdf.line(left, y, left + signatureWidth + 6, y);

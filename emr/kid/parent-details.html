@@ -514,6 +514,11 @@
         return '';
       }
 
+      if (months < (30.4375 / 30.4375)) {
+        const days = Math.max(0, Math.round(months * 30.4375));
+        return `${days} day${days === 1 ? '' : 's'}`;
+      }
+
       if (months < 12) {
         const roundedMonths = Math.min(11, Math.max(1, Math.round(months)));
         return `${roundedMonths} mnths`;
