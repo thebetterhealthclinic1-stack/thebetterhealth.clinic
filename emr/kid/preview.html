@@ -987,7 +987,7 @@
 
       .rx-sheet {
         min-height: auto;
-        padding: 22px 16px;
+        padding: var(--rx-margin-top, 38px) var(--rx-margin-right, 42px) var(--rx-margin-bottom, 38px) var(--rx-margin-left, 42px);
         font-size: var(--rx-fs);
       }
 
@@ -1689,6 +1689,8 @@
     const LOCAL_PRESCRIPTION_HISTORY_KEY = clinicStorageKey('savedPrescriptionHistory');
     const PRINT_HEADER_MODE_STORAGE_KEY = clinicStorageKey('previewPrintWithHeader');
     const PRESCRIPTION_BRANDING_STORAGE_KEY = clinicStorageKey('prescriptionBrandingSettings');
+    const PRESCRIPTION_BRANDING_PREVIEW_KEY = clinicStorageKey('prescriptionBrandingPreview');
+    const isSettingsPreview = new URLSearchParams(window.location.search).has('settingsPreview');
     // Per-patient, matching how prescription.html writes it.
     const MEDICINE_DETAIL_STORAGE_PREFIX = clinicStorageKey('prescriptionMedicineDetails');
     const PRESCRIPTION_BRANDING_DOC_PATH = [CLINIC_FIREBASE_NAMESPACE, 'clinicSettings', 'prescriptionBranding'];
@@ -1936,6 +1938,11 @@
     }
 
     async function loadPrescriptionBranding() {
+      if (isSettingsPreview) {
+        const preview = readJson(PRESCRIPTION_BRANDING_PREVIEW_KEY, {});
+        activePrescriptionBranding = { ...DEFAULT_BRANDING, ...preview, ...normalizePrescriptionLayout(preview) };
+        return activePrescriptionBranding;
+      }
       const cachedBranding = cachePrescriptionBranding(readJson(PRESCRIPTION_BRANDING_STORAGE_KEY, {}));
       // Opened from Settings' "Preview RX": show the choices the doctor is
       // trying out. Reading the cloud here replaced them with the saved
@@ -2050,6 +2057,7 @@
     let lastLoadedPrescriptionDraft = null;
 
     function getActivePrescriptionDraft() {
+      if (isSettingsPreview) return null;
       const draft = readJson(getPrescriptionDraftStorageKey(getPatientIdFromUrl()), null);
       if (draft) {
         lastLoadedPrescriptionDraft = draft;
@@ -2166,8 +2174,8 @@
       // parent's name in the Name field reads as the patient, so an empty
       // childName is left to the office ID rather than quietly substituted.
       merged.childName = pick(
-        merged.childName,
         patient.childName,
+        merged.childName,
         [patient.firstName, patient.middleName, patient.lastName].filter(Boolean).join(' ').trim()
       );
       merged.parentName = pick(merged.parentName, patient.parentName);
@@ -2190,6 +2198,9 @@
     }
 
     function getCurrentChartRecord() {
+      if (isSettingsPreview) {
+        return { childName: 'Sample child', patientId: 'PREVIEW', age: '2 years', gender: 'Female' };
+      }
       return withPatientFallback(preparedChartRecord || getActiveChartRecord());
     }
 
@@ -3193,7 +3204,7 @@
         </section>`
           : ''}
 
-        ${renderMiniCharts(chartRecord)}
+        ${isSettingsPreview ? '' : renderMiniCharts(chartRecord)}
 
         <footer class="rx-footer ${branding.prescriptionFooterAlignment === 'right' ? 'is-footer-right' : ''}">
           <div>
@@ -4088,7 +4099,6 @@
       saveBatch.set(doc(db, FIREBASE_COLLECTIONS.history, saveId), historyRecord, { merge: true });
       saveBatch.set(doc(db, FIREBASE_COLLECTIONS.patients, patientId), {
         patientId,
-        childName: historyRecord.childName,
         ...(hasVitalsForSummary ? { lastMeasurementRecord } : {}),
         prescriptionHistory: isEditingExisting
           ? [...(filteredPatientPrescriptionHistory || []), prescriptionHistoryEntry]
@@ -4148,6 +4158,7 @@
     }
 
     async function ensurePrescriptionSaved() {
+      if (isSettingsPreview) return null;
       if (savedPrescriptionRecord) {
         return savedPrescriptionRecord;
       }
@@ -4674,6 +4685,13 @@
     async function initializePreview() {
       setPreviewStatus('Preparing preview...');
       await loadPrescriptionBranding();
+      if (isSettingsPreview) {
+        buildPreviewHtml();
+        setPreviewStatus('Settings preview');
+        [downloadPdfBtn, printPdfBtn, addPaymentBtn, whatsappBtn, editPrescriptionBtn, enterClinicLink, saveRetryBtn]
+          .forEach((element) => { if (element) { element.hidden = true; element.style.display = 'none'; } });
+        return;
+      }
       await loadPatientRecordForPreview(getPatientIdFromUrl());
       const activeRecord = getActiveChartRecord();
       preparedChartRecord = await rebuildChartPages(activeRecord);
@@ -4735,12 +4753,11 @@
         applySavedPreviewSettings();
       }
       if (event.key === PRESCRIPTION_BRANDING_STORAGE_KEY) {
+        if (isSettingsPreview) return;
         activePrescriptionBranding = null;
         buildPreviewHtml();
-        invalidateSavedPrescriptionCache();
-        ensurePrescriptionSaved().catch((error) => {
-          console.warn(`Unable to refresh prescription after branding change: ${error.message}`);
-        });
+        prescriptionBuildPromise = null;
+        builtPrescriptionRecord = null;
       }
     });
     initializePreview().catch((error) => {

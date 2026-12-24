@@ -1469,6 +1469,7 @@
     const GROWTH_CHART_STANDARD_STORAGE_KEY = clinicStorageKey('growthChartStandard');
     const DEFAULT_GROWTH_CHART_STANDARD = 'IAP';
     const PRESCRIPTION_BRANDING_STORAGE_KEY = clinicStorageKey('prescriptionBrandingSettings');
+    const PRESCRIPTION_BRANDING_PREVIEW_KEY = clinicStorageKey('prescriptionBrandingPreview');
     const CLINIC_DOC_PATH = CLINIC_FIREBASE_NAMESPACE.split('/');
     const PRESCRIPTION_BRANDING_DOC_PATH = [CLINIC_FIREBASE_NAMESPACE, 'clinicSettings', 'prescriptionBranding'];
     const CLINIC_SETTINGS_DOC_PATH = [CLINIC_FIREBASE_NAMESPACE, 'clinicSettings', 'settings'];
@@ -2032,7 +2033,7 @@
 
     if (previewRxSettingsBtn) {
       previewRxSettingsBtn.addEventListener('click', () => {
-        cacheBrandingSettings(collectBrandingForm());
+        localStorage.setItem(PRESCRIPTION_BRANDING_PREVIEW_KEY, JSON.stringify(collectBrandingForm()));
         // settingsPreview tells the preview to draw these unsaved choices
         // instead of reloading the saved ones from the cloud.
         window.open('/emr/kid/preview?settingsPreview=1', '_blank', 'noopener,noreferrer');

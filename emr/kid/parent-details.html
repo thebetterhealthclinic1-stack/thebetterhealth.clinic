@@ -410,6 +410,17 @@
     const ageYearsInput = document.getElementById('age-years');
     const ageMonthsInput = document.getElementById('age-months');
     const ageDaysInput = document.getElementById('age-days');
+    const editedFields = new Set();
+    function trackEditedField(event) {
+      const name = event.target.name;
+      if (!name) return;
+      editedFields.add(name);
+      if (['dob', 'ageYears', 'ageMonths', 'ageDays'].includes(name)) {
+        ['dob', 'ageYears', 'ageMonths', 'ageDays'].forEach((field) => editedFields.add(field));
+      }
+    }
+    form.addEventListener('input', trackEditedField);
+    form.addEventListener('change', trackEditedField);
 
     function setStatus(message, tone = '') {
       saveStatus.textContent = message;
@@ -671,7 +682,11 @@
         }
 
         const record = { id: snapshot.id, ...snapshot.data(), patientId };
+        const pendingEdits = [...editedFields].map((name) => [name, form.elements[name]?.value]);
         fillForm(record);
+        pendingEdits.forEach(([name, value]) => {
+          if (form.elements[name] && value !== undefined) form.elements[name].value = value;
+        });
         writePatientDetailCache(patientId, record);
         setStatus('Loaded patient details.', 'ready');
       } catch (error) {

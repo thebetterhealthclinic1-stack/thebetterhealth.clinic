@@ -5406,16 +5406,17 @@
     }
 
     function getWorklistTimestamp(patient, visits = [], prescriptions = []) {
-      const candidates = [
-        visits[0]?.createdAtIso || '',
-        prescriptions[0]?.createdAtIso || ''
-      ]
-        .map((iso) => ({ iso, ms: Date.parse(iso) || 0 }))
-        .filter((item) => item.ms > 0)
+      const candidates = [...visits, ...prescriptions].map((entry) => {
+        const timestamp = entry?.createdAt;
+        const ms = Date.parse(entry?.createdAtIso || '')
+          || (typeof timestamp?.toMillis === 'function' ? timestamp.toMillis() : Date.parse(timestamp || ''))
+          || Date.parse(entry?.measuredAt || '');
+        return { ms };
+      }).filter((item) => Number.isFinite(item.ms) && item.ms > 0)
         .sort((a, b) => b.ms - a.ms);
 
       if (candidates.length) {
-        return formatWorklistTimestamp(candidates[0].iso);
+        return formatWorklistTimestamp(candidates[0].ms);
       }
 
       const appointmentAt = String(patient?.appointmentAt || '').trim();
